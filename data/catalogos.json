@@ -202,13 +202,15 @@
    "Continuidad / Otras Emerg. Zoonosis y Control Vectorial",
    "Continuidad / Otras Enfermedades Emergentes",
    "Continuidad / Rabia",
+   "Continuidad / Tenencia Responsable de Mascotas",
    "Expansión / Chagas",
    "Expansión / Emergentes HTLV1",
    "Expansión / Hanta Virus",
    "Expansión / Hidatidosis",
    "Expansión / Marea Roja",
    "Expansión / Otras Enfermedades Emergentes",
-   "Expansión / Rabia"
+   "Expansión / Rabia",
+   "Expansión / Tenencia Responsable de Mascotas"
   ],
   "funcionamiento": [
    "Continuidad / AS Digital",
@@ -378,6 +380,7 @@
    "Expansión / Sistema Integrado de Atención Ciudadana (SIAC)",
    "Expansión / Sistema Trámite en Línea",
    "Expansión / Suero de Hanta",
+   "Expansión / Tenencia Responsable de Mascotas",
    "Expansión / Tuberculosis",
    "Expansión / Vigilancia Epidemiológica",
    "Expansión / Zoonosis y Control de Vectores"
