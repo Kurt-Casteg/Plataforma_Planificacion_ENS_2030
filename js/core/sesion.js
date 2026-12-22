@@ -430,9 +430,9 @@ function panelDeSesion(nube, catalogos) {
     ])
     : null;
 
-  const departamento = catalogos
-    ? (etiquetaDe(catalogos.departamentos, perfil.departamento) || perfil.departamento)
-    : perfil.departamento;
+  const nombreDepto = (d) => (catalogos && etiquetaDe(catalogos.departamentos, d)) || d;
+  const departamento = nombreDepto(perfil.departamento);
+  const adicionales = perfil.departamentos.filter((d) => d !== perfil.departamento);
 
   abrirModal({
     titulo: 'Tu sesión',
@@ -441,7 +441,8 @@ function panelDeSesion(nube, catalogos) {
       el('dl', { class: 'detalle__grilla' }, [
         dato('Nombre', perfil.nombre),
         dato('Correo', perfil.correo),
-        dato('Departamento', departamento || 'Sin asignar')
+        dato('Departamento', departamento || 'Sin asignar'),
+        dato('También revisas', adicionales.map(nombreDepto).join(', '))
       ].filter(Boolean)),
 
       el('div', { class: 'nota nota--info', style: { marginTop: '20px' } }, [

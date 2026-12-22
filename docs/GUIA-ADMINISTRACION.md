@@ -678,6 +678,37 @@ a medio llenar, queda guardada aparte y vuelve intacta al cerrar el panel.
 
 ---
 
+## Una jefatura con más de un departamento a cargo (versión 3.23)
+
+Cada persona pertenece a **un** departamento: de ahí salen su sección
+Identificación y la numeración de sus actividades. Desde la versión 3.23 una
+**jefatura** puede además tener **departamentos adicionales**. Sobre ellos puede
+lo mismo que sobre el suyo: ver las actividades, aprobarlas, observarlas y
+reabrirlas. No puede editarlas ni eliminarlas, y no ve ningún otro departamento.
+
+Al revisar, la actividad sigue siendo de su departamento y conserva su número.
+En la bandeja, cada fila indica a qué departamento pertenece, y «Tu sesión»
+muestra «También revisas».
+
+Hoy la tiene asignada la jefatura de Acción Sanitaria, sobre la Unidad de Salud
+Ocupacional. Para asignársela a otra persona, ejecuta en Supabase → **SQL
+Editor** las dos sentencias (la nómina y la cuenta ya creada) con su correo y el
+identificador del departamento, que está en `data/catalogos.json`:
+
+```sql
+update public.usuarios_autorizados set departamentos_extra = array['oirs']
+ where correo = 'nombre.apellido@redsalud.gob.cl';
+
+update public.perfiles set departamentos_extra = array['oirs']
+ where correo = 'nombre.apellido@redsalud.gob.cl';
+```
+
+Con dos adicionales: `array['oirs', 'compin']`. Para quitarlos: `'{}'`. Anota el
+cambio también en `docs/nomina.sql`. La persona lo ve al recargar la página.
+
+El campo solo tiene efecto con el perfil Jefatura. Nadie puede asignárselo desde
+el navegador: la base de datos lo impide.
+
 ## Botones del listado y Administración (versión 3.21)
 
 Los botones se ordenaron según quién los necesita:
@@ -707,7 +738,7 @@ Los botones se ordenaron según quién los necesita:
 | Perfil | Ve | Modifica |
 |---|---|---|
 | `equipo` | sus propias actividades | sus propias actividades |
-| `jefatura` | todo su departamento | sus propias actividades |
+| `jefatura` | todo su departamento, y los adicionales que tenga asignados | sus propias actividades |
 | `control_gestion` | toda la institución | toda la institución; consolida; mantiene la nómina |
 | `observador` | toda la institución | **nada** |
 

@@ -191,7 +191,7 @@
   },
   {
    "p": "¿Quién ve lo que yo cargo?",
-   "r": "Depende del perfil de cada quien. Tu jefatura ve todo lo del departamento; Control de Gestión ve toda la institución; un observador ve todo pero no puede modificar nada. Alguien de otro departamento con perfil de equipo no ve tus actividades.",
+   "r": "Depende del perfil de cada quien. Tu jefatura ve todo lo del departamento (algunas jefaturas tienen más de uno a cargo); Control de Gestión ve toda la institución; un observador ve todo pero no puede modificar nada. Alguien de otro departamento con perfil de equipo no ve tus actividades.",
    "claves": ["privacidad", "quien ve", "quién ve", "visibilidad", "jefatura", "perfil", "otros"]
   },
   {

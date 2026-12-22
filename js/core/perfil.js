@@ -57,6 +57,22 @@ class Perfil extends EventTarget {
   get correo() { return this.#datos?.correo ?? ''; }
   get nombre() { return this.#datos?.nombre ?? ''; }
   get departamento() { return this.#datos?.departamento ?? ''; }
+
+  /**
+   * Departamentos a cargo: el propio y, si la nómina le asignó otros, también
+   * esos (versión 3.23). Solo cuentan para una jefatura, que es quien revisa el
+   * trabajo de otros; lo que registra la persona es siempre de `departamento`.
+   */
+  get departamentos() {
+    const extra = this.rol === 'jefatura' ? (this.#datos?.departamentosExtra ?? []) : [];
+    return [...new Set([this.departamento, ...extra])].filter(Boolean);
+  }
+
+  /** ¿Es uno de sus departamentos a cargo? */
+  tieneACargo(departamento) {
+    return Boolean(departamento) && this.departamentos.includes(departamento);
+  }
+
   get datos() { return this.#datos ? { ...this.#datos, roles: [...this.#datos.roles] } : null; }
 
   /** Perfiles a los que la cuenta tiene derecho. */
@@ -130,6 +146,7 @@ class Perfil extends EventTarget {
       // albert.mercado@… → "Albert Mercado".
       nombre: remoto?.nombre || nombreDesdeCorreo(correo),
       departamento: remoto?.departamento || '',
+      departamentosExtra: Array.isArray(remoto?.departamentos_extra) ? [...remoto.departamentos_extra] : [],
       ...normalizarRoles(remoto)
     };
 

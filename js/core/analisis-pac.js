@@ -375,14 +375,14 @@ export class AnalisisPac {
 
   /**
    * Lo planificado en el subtítulo 22 frente al marco que carga Control de
-   * Gestión por departamento. Una jefatura ve solo el suyo; un equipo, nada:
+   * Gestión por departamento. Una jefatura ve solo los que tiene a cargo; un equipo, nada:
    * el marco es del departamento, no de una actividad.
    */
   #marco(actividades) {
     if (!perfil.permisos.veTodo && perfil.rol !== 'jefatura') return null;
     const marco = ajustes.marcoDe(periodo.anio);
     let deptos = Object.keys(marco);
-    if (!perfil.permisos.veTodo) deptos = deptos.filter((d) => d === perfil.departamento);
+    if (!perfil.permisos.veTodo) deptos = deptos.filter((d) => perfil.tieneACargo(d));
     if (!deptos.length) return null;
 
     const planificado = new Map();

@@ -199,8 +199,8 @@ create trigger al_eliminar_actividad
 
 -- --- Aprobar, observar y reabrir ---------------------------------------------
 --
--- La jefatura decide sobre las actividades de SU departamento; Control de
--- Gestión, sobre cualquiera. Recibe una lista de ids para poder aprobar varias
+-- La jefatura decide sobre las actividades de SU departamento y de los
+-- adicionales que tenga asignados; Control de Gestión, sobre cualquiera. Recibe una lista de ids para poder aprobar varias
 -- de una vez, y todo o nada: si una no corresponde, no se aplica ninguna.
 
 create or replace function public.decidir_actividades(
@@ -210,7 +210,7 @@ returns setof public.actividades
 language plpgsql security definer set search_path = '' as $$
 declare
   v_rol      text := privado.mi_rol();
-  v_depto    text := privado.mi_departamento();
+  v_deptos   text[] := privado.mis_departamentos();
   v_nombre   text;
   v_destino  text;
   v_antes    text;
@@ -240,8 +240,8 @@ begin
   perform set_config('planificacion.decision', 'on', true);
 
   for r in select * from public.actividades where id = any (p_ids) order by id for update loop
-    if v_rol = 'jefatura' and r.departamento is distinct from v_depto then
-      raise exception 'La actividad «%» no es de tu departamento.', r.datos ->> 'nombreActividad'
+    if v_rol = 'jefatura' and not coalesce(r.departamento = any (v_deptos), false) then
+      raise exception 'La actividad «%» no es de un departamento a tu cargo.', r.datos ->> 'nombreActividad'
         using errcode = '42501';
     end if;
     v_antes := coalesce(r.datos ->> 'estado', 'borrador');

@@ -32,7 +32,8 @@
 --
 --  Perfiles disponibles:
 --    equipo           ve y edita solo lo suyo
---    jefatura         ve todo su departamento, edita solo lo suyo
+--    jefatura         ve todo su departamento (y los adicionales que tenga
+--                     asignados), edita solo lo suyo
 --    control_gestion  ve y edita todo; consolida; mantiene la nómina
 --    observador       ve todo, no modifica nada
 -- =============================================================================
@@ -51,6 +52,11 @@ create table if not exists public.perfiles (
 alter table public.perfiles add column if not exists nombre     text;
 alter table public.perfiles add column if not exists roles      text[];
 alter table public.perfiles add column if not exists rol_activo text;
+
+-- Departamentos adicionales que una JEFATURA ve y revisa además del suyo
+-- (versión 3.23). La persona sigue perteneciendo a uno solo, `departamento`: de
+-- ahí salen su sección Identificación y la numeración de sus actividades.
+alter table public.perfiles add column if not exists departamentos_extra text[] not null default '{}'::text[];
 
 -- --- Migración desde la versión de un solo perfil ------------------------------
 -- Las bases creadas con el esquema anterior tienen una columna `rol` de texto.
@@ -160,6 +166,17 @@ returns text language sql stable security definer set search_path = '' as $$
   select (select departamento from public.perfiles where id = auth.uid());
 $$;
 
+-- Su departamento y los adicionales que tenga asignados (versión 3.23). Es lo que
+-- una jefatura puede ver y revisar.
+create or replace function privado.mis_departamentos()
+returns text[] language sql stable security definer set search_path = '' as $$
+  select coalesce(
+    (select array_remove(array_append(p.departamentos_extra, p.departamento), null)
+       from public.perfiles p where p.id = auth.uid()),
+    '{}'::text[]
+  );
+$$;
+
 -- Un único lugar donde se decide quién puede modificar datos. Las políticas de
 -- escritura la consultan, así que agregar mañana otro perfil de solo lectura es
 -- editar esta función y nada más.
@@ -199,6 +216,9 @@ create table if not exists public.usuarios_autorizados (
 );
 
 alter table public.usuarios_autorizados add column if not exists roles text[];
+
+-- Ver el comentario de la misma columna en `perfiles` (versión 3.23).
+alter table public.usuarios_autorizados add column if not exists departamentos_extra text[] not null default '{}'::text[];
 
 do $$
 begin
@@ -392,13 +412,14 @@ begin
 
   v_roles := coalesce(autorizado.roles, array['equipo']::text[]);
 
-  insert into public.perfiles (id, correo, nombre, departamento, roles, rol_activo)
+  insert into public.perfiles (id, correo, nombre, departamento, departamentos_extra, roles, rol_activo)
   values (
     new.id,
     new.email,
     -- Si está en la nómina se usa su nombre oficial; si no, se deduce del correo.
     coalesce(nullif(autorizado.nombre, ''), privado.nombre_desde_correo(new.email)),
     nullif(autorizado.departamento, ''),
+    coalesce(autorizado.departamentos_extra, '{}'::text[]),
     v_roles,
     v_roles[1]
   )
@@ -484,6 +505,8 @@ begin
       new.id     := old.id;
       new.correo := old.correo;
       new.roles  := old.roles;
+      -- Tampoco los departamentos adicionales: dan acceso a ver y aprobar.
+      new.departamentos_extra := old.departamentos_extra;
 
       -- Perfil activo: se acepta solo si pertenece a la lista asignada. Si no,
       -- se deja el anterior en silencio; el cliente vuelve a leer la fila y
@@ -572,6 +595,17 @@ begin
   if v_rol = 'observador' then
     raise exception 'El perfil Observador es de solo lectura: no puede crear ni modificar actividades'
       using errcode = 'P0001';
+  end if;
+
+  -- Una decisión de la jefatura (aprobar, observar, reabrir) cambia el estado de
+  -- una actividad AJENA: el dueño, la fecha de creación y el departamento no se
+  -- tocan. Sin esto, al aprobar lo de un departamento adicional la actividad se
+  -- mudaría al departamento de la jefatura (versión 3.23).
+  if tg_op = 'UPDATE' and coalesce(current_setting('planificacion.decision', true), '') = 'on' then
+    new.propietario  := old.propietario;
+    new.creada_en    := old.creada_en;
+    new.departamento := old.departamento;
+    return new;
   end if;
 
   select departamento into v_depto
@@ -713,7 +747,8 @@ do update set ultimo = greatest(public.correlativos.ultimo, excluded.ultimo);
 --    perfil            lee                        escribe
 --    ----------------  -------------------------  ------------------------
 --    equipo            lo suyo                    lo suyo
---    jefatura          su departamento            lo suyo
+--    jefatura          su departamento y los      lo suyo
+--                      adicionales asignados
 --    control_gestion   todo                       todo
 --    observador        todo                       nada
 --
@@ -737,7 +772,7 @@ create policy "ver mi perfil" on public.perfiles
   for select using (
     id = (select auth.uid())
     or (select privado.ve_todo())
-    or ((select privado.mi_rol()) = 'jefatura' and departamento = (select privado.mi_departamento()))
+    or ((select privado.mi_rol()) = 'jefatura' and departamento = any ((select privado.mis_departamentos())::text[]))
   );
 
 -- Un observador SÍ puede actualizar su propia fila: es la vía por la que cambia
@@ -762,7 +797,7 @@ create policy "leer actividades" on public.actividades
   for select using (
     propietario = (select auth.uid())
     or (select privado.ve_todo())
-    or ((select privado.mi_rol()) = 'jefatura' and departamento = (select privado.mi_departamento()))
+    or ((select privado.mi_rol()) = 'jefatura' and departamento = any ((select privado.mis_departamentos())::text[]))
   );
 
 drop policy if exists "crear actividades" on public.actividades;
@@ -1041,8 +1076,8 @@ create trigger al_eliminar_actividad
 
 -- --- Aprobar, observar y reabrir ---------------------------------------------
 --
--- La jefatura decide sobre las actividades de SU departamento; Control de
--- Gestión, sobre cualquiera. Recibe una lista de ids para poder aprobar varias
+-- La jefatura decide sobre las actividades de SU departamento y de los
+-- adicionales que tenga asignados; Control de Gestión, sobre cualquiera. Recibe una lista de ids para poder aprobar varias
 -- de una vez, y todo o nada: si una no corresponde, no se aplica ninguna.
 
 create or replace function public.decidir_actividades(
@@ -1052,7 +1087,7 @@ returns setof public.actividades
 language plpgsql security definer set search_path = '' as $$
 declare
   v_rol      text := privado.mi_rol();
-  v_depto    text := privado.mi_departamento();
+  v_deptos   text[] := privado.mis_departamentos();
   v_nombre   text;
   v_destino  text;
   v_antes    text;
@@ -1082,8 +1117,8 @@ begin
   perform set_config('planificacion.decision', 'on', true);
 
   for r in select * from public.actividades where id = any (p_ids) order by id for update loop
-    if v_rol = 'jefatura' and r.departamento is distinct from v_depto then
-      raise exception 'La actividad «%» no es de tu departamento.', r.datos ->> 'nombreActividad'
+    if v_rol = 'jefatura' and not coalesce(r.departamento = any (v_deptos), false) then
+      raise exception 'La actividad «%» no es de un departamento a tu cargo.', r.datos ->> 'nombreActividad'
         using errcode = '42501';
     end if;
     v_antes := coalesce(r.datos ->> 'estado', 'borrador');

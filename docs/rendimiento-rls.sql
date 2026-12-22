@@ -21,7 +21,7 @@ alter policy "leer actividades" on public.actividades
   using (
     propietario = (select auth.uid())
     or (select privado.ve_todo())
-    or ((select privado.mi_rol()) = 'jefatura' and departamento = (select privado.mi_departamento()))
+    or ((select privado.mi_rol()) = 'jefatura' and departamento = any ((select privado.mis_departamentos())::text[]))
   );
 
 alter policy "crear actividades" on public.actividades
@@ -52,7 +52,7 @@ alter policy "ver mi perfil" on public.perfiles
   using (
     id = (select auth.uid())
     or (select privado.ve_todo())
-    or ((select privado.mi_rol()) = 'jefatura' and departamento = (select privado.mi_departamento()))
+    or ((select privado.mi_rol()) = 'jefatura' and departamento = any ((select privado.mis_departamentos())::text[]))
   );
 
 alter policy "editar mi perfil" on public.perfiles

@@ -278,7 +278,9 @@ export const nube = {
     if (!user) return null;
     const { data, error } = await sb
       .from('perfiles')
-      .select('correo, nombre, departamento, roles, rol_activo')
+      // Todas las columnas: `departamentos_extra` existe desde la versión 3.23 y
+      // pedirla por su nombre fallaría en una base que aún no se actualiza.
+      .select('*')
       .eq('id', user.id)
       .maybeSingle();
     if (error) throw new Error(error.message);

@@ -37,7 +37,7 @@ const esMia = (a) => !a.propietario || a.propietario === perfil.id;
 /** ¿Puede quien está usando la plataforma decidir sobre esta actividad? */
 const decideSobre = (a) =>
   perfil.rol === 'control_gestion' ||
-  (perfil.rol === 'jefatura' && a.departamento && a.departamento === perfil.departamento);
+  (perfil.rol === 'jefatura' && perfil.tieneACargo(a.departamento));
 
 /**
  * Qué se puede hacer con una actividad según el perfil activo y su estado.
@@ -127,7 +127,8 @@ export function pedirObservacion(actividades) {
 /**
  * Se dibuja encima del listado y cambia según el perfil:
  *  - Equipo: recordatorio de lo que tiene en borrador u observado.
- *  - Jefatura: bandeja con lo que su departamento envió a revisión.
+ *  - Jefatura: bandeja con lo que envió a revisión su departamento, y los
+ *    adicionales que tenga a cargo.
  *  - Control de Gestión y Observador: avance de toda la institución.
  * Abarca los dos planes: la revisión no se hace plan por plan.
  */
@@ -195,9 +196,12 @@ export class ZonaRevision {
     ]);
   }
 
-  /** Jefatura: lo que su departamento envió a revisión, con aprobar y observar. */
+  /** Jefatura: lo que sus departamentos enviaron a revisión, con aprobar y observar. */
   #bandeja() {
-    const delDepto = this.actividades.filter((a) => a.departamento === perfil.departamento);
+    const nombreDepto = (d) => etiquetaDe(this.catalogos.departamentos, d) || d;
+    // Con más de un departamento a cargo, cada fila dice de cuál es.
+    const varios = perfil.departamentos.length > 1;
+    const delDepto = this.actividades.filter((a) => perfil.tieneACargo(a.departamento));
     const cuenta = (e) => delDepto.filter((a) => a.estado === e).length;
     const porRevisar = delDepto
       .filter((a) => a.estado === 'revision')
@@ -248,7 +252,7 @@ export class ZonaRevision {
           }),
           el('span', {
             class: 'tabla__sub',
-            text: [this.nombrePlan(a.plan), a.codigoActividad && `N° ${a.codigoActividad}`, a.responsable].filter(Boolean).join(' · ')
+            text: [varios && nombreDepto(a.departamento), this.nombrePlan(a.plan), a.codigoActividad && `N° ${a.codigoActividad}`, a.responsable].filter(Boolean).join(' · ')
           })
         ]),
         el('span', { class: 'bandeja__fecha', attrs: { role: 'cell' }, text: a.revision?.enviadaEn ? fecha(a.revision.enviadaEn) : '' }),
@@ -262,10 +266,10 @@ export class ZonaRevision {
     return el('section', { class: 'panel revision', attrs: { 'aria-labelledby': 'tituloRevision' } }, [
       el('div', { class: 'panel__cabecera' }, [
         el('div', {}, [
-          el('h2', { class: 'panel__titulo', id: 'tituloRevision', text: 'Revisión del departamento' }),
+          el('h2', { class: 'panel__titulo', id: 'tituloRevision', text: varios ? 'Revisión de tus departamentos' : 'Revisión del departamento' }),
           el('p', {
             class: 'panel__descripcion',
-            text: `${etiquetaDe(this.catalogos.departamentos, perfil.departamento) || 'Tu departamento'} · ambos planes`
+            text: `${perfil.departamentos.map(nombreDepto).join(' y ') || 'Tu departamento'} · ambos planes`
           })
         ]),
         this.#plazo()
